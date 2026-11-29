@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseShizukuProbe } from '../src/main/ops/shizuku'
+import { parseShizukuProbe, supportsShizukuAutostart } from '../src/main/ops/shizuku'
 
 const DUMP = `Packages:
   Package [moe.shizuku.privileged.api] (3c1f2a1):
@@ -45,5 +45,14 @@ describe('parseShizukuProbe', () => {
     const s = parseShizukuProbe('SDK|35\nDUMPSYS|\n  RUNNING|1 STARTER|x\n')
     expect(s.running).toBe(false)
     expect(s.starter).toBeUndefined()
+  })
+})
+
+describe('supportsShizukuAutostart', () => {
+  it('只接受 13.6 及更新版本', () => {
+    expect(supportsShizukuAutostart('13.5.4')).toBe(false)
+    expect(supportsShizukuAutostart('13.6.0.r1086.2650830c')).toBe(true)
+    expect(supportsShizukuAutostart('14.0')).toBe(true)
+    expect(supportsShizukuAutostart(undefined)).toBe(false)
   })
 })

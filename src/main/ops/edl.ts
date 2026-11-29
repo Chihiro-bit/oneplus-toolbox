@@ -113,6 +113,19 @@ export async function edlDetect(ctx: OpContext): Promise<OperationResult> {
   return { ok: true, message: `已找到 ${ports.length} 台 9008 设备`, edl: state }
 }
 
+/** 只通过 Sahara 读取芯片标识，不加载编程器，也不写入分区。 */
+export async function edlChipInfo(ctx: OpContext): Promise<OperationResult> {
+  ensureQdl()
+  const ports = await requireSingleEdl(ctx)
+  ctx.step('正在读取 9008 芯片信息（只读）')
+  const chip = await qdl(['chipinfo'], ctx, 60_000)
+  return {
+    ok: chip.code === 0,
+    message: chip.code === 0 ? '已读取芯片信息；芯片信息无法证明机型或免授权刷写可用' : '读取芯片信息失败，请检查驱动、数据线和 Sahara 通信',
+    edl: { ports, chipInfo: chip.all.trim(), saharaOk: chip.code === 0 }
+  }
+}
+
 // ───────────── 预检（全程只读） ─────────────
 
 export async function edlProbe(profile: EdlProfile, ctx: OpContext): Promise<OperationResult> {

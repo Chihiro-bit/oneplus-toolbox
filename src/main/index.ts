@@ -369,7 +369,7 @@ function describeRequest(req: OperationRequest): string {
     case 'otaUpdates':
       return req.disable ? '禁用系统更新' : '恢复系统更新'
     case 'shizuku':
-      return { start: '启动 Shizuku', status: '检查 Shizuku 状态', autostart: '设置 Shizuku 开机自启' }[req.action]
+      return { start: '启动 Shizuku', status: '检查 Shizuku 状态', open: '打开 Shizuku', autostart: '设置 Shizuku 开机自启' }[req.action]
     case 'listUserApps':
       return '读取应用列表'
     case 'inspectManagedApp':
@@ -394,6 +394,8 @@ function describeRequest(req: OperationRequest): string {
       return `安装模块（${req.files.length} 个文件）`
     case 'edlDetect':
       return '查找 9008 设备'
+    case 'edlChipInfo':
+      return '读取 9008 芯片信息'
     case 'edlProbe':
       return '9008 预检（只读）'
     case 'edlFlash':

@@ -323,8 +323,8 @@ export interface AppEntry {
   protected?: boolean
 }
 
-/** status=只读状态，start=启动（没装时先下载安装），autostart=为免 Root 开机自启做好电脑这边能做的准备 */
-export type ShizukuAction = 'status' | 'start' | 'autostart'
+/** status=只读状态，start=启动（没装时先下载安装），open=在手机上打开应用，autostart=为免 Root 开机自启做好电脑这边能做的准备 */
+export type ShizukuAction = 'status' | 'start' | 'open' | 'autostart'
 
 export interface ShizukuState {
   installed: boolean
@@ -401,6 +401,7 @@ export type OperationRequest =
   | { kind: 'restoreApp'; dir: string }
   | { kind: 'installModules'; files: string[] }
   | { kind: 'edlDetect' }
+  | { kind: 'edlChipInfo' }
   | { kind: 'edlProbe'; profile: EdlProfile }
   | { kind: 'edlFlash'; profile: EdlProfile }
   | { kind: 'edlReset' }

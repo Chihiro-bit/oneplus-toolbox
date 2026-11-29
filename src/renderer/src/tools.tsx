@@ -207,7 +207,13 @@ function Req({ ok, children }: { ok: boolean; children: ReactNode }) {
 function ShizukuCard({ tb, gate }: { tb: Toolbox; gate: { disabled: boolean; reason?: string } }) {
   const [state, setState] = useState<ShizukuState | null>(null)
   const run = async (action: ShizukuAction) => {
-    const r = await tb.start(action === 'start' ? '启动 Shizuku' : '检查 Shizuku 状态', { kind: 'shizuku', action })
+    const title: Record<ShizukuAction, string> = {
+      start: '启动 Shizuku',
+      status: '检查 Shizuku 状态',
+      open: '打开 Shizuku',
+      autostart: '设置 Shizuku 开机自启'
+    }
+    const r = await tb.start(title[action], { kind: 'shizuku', action })
     if (r.shizuku) setState(r.shizuku)
   }
 
@@ -230,7 +236,7 @@ function ShizukuCard({ tb, gate }: { tb: Toolbox; gate: { disabled: boolean; rea
         <button className="link-btn" onClick={() => window.toolbox.openExternal(SHIZUKU.homepage)}>
           官方发布页
         </button>{' '}
-        下载 {SHIZUKU.version} 并校验 sha256。免 Root 启动在手机重启后会失效，需要重新启动一次。
+        下载 {SHIZUKU.version} 并校验 sha256。免 Root 启动在手机重启后会失效；Android 13+ 可设置可信 Wi-Fi 下自动启动。
       </p>
       <div className="btn-row">
         <button className="btn btn-primary" disabled={gate.disabled} title={gate.reason} onClick={() => run('start')}>
@@ -238,6 +244,14 @@ function ShizukuCard({ tb, gate }: { tb: Toolbox; gate: { disabled: boolean; rea
         </button>
         <button className="btn btn-secondary" disabled={gate.disabled} title={gate.reason} onClick={() => run('status')}>
           <RefreshCw size={15} /> 检查状态
+        </button>
+        <button
+          className="btn btn-secondary"
+          disabled={gate.disabled || state?.installed === false}
+          title={gate.reason ?? (state?.installed === false ? '请先安装 Shizuku' : undefined)}
+          onClick={() => run('open')}
+        >
+          打开手机端
         </button>
         <button
           className="btn btn-secondary"
@@ -254,10 +268,21 @@ function ShizukuCard({ tb, gate }: { tb: Toolbox; gate: { disabled: boolean; rea
           <Req ok={!!state.secureSettings}>已授予「修改安全系统设置」</Req>
           <Req ok={!!state.bootReceiver}>开机启动没有被关掉</Req>
           <li className="muted">
-            另外需要在手机上：用 Shizuku 的「通过无线调试启动」配对并启动一次；在系统设置里允许 Shizuku 自启动
+            还需在手机上开启 Shizuku 的「开机自启」、完成无线调试配对；在系统设置里允许 Shizuku 自启动
           </li>
         </ul>
       )}
+      <details className="shizuku-guide small">
+        <summary>常用操作方式</summary>
+        <ol>
+          <li><strong>给应用授权：</strong>启动服务后点「打开手机端」，在 Shizuku 内管理已授权应用；目标应用需要支持 Shizuku。</li>
+          <li><strong>脱离电脑启动：</strong>Android 11+ 在开发者选项打开「无线调试」，用配对码在 Shizuku 里完成一次配对，之后从 Shizuku 点「通过无线调试启动」。</li>
+          <li><strong>重启后自动启动：</strong>Android 13+、Shizuku 13.6+ 点「开机自启」准备权限，再在手机端开启对应设置。连接可信 Wi-Fi 时才会尝试自启。</li>
+          <li><strong>启动失败或权限受限：</strong>检查 USB 调试、后台运行和 ColorOS 的权限监控设置；具体步骤见{' '}
+            <button className="link-btn" onClick={() => window.toolbox.openExternal('https://shizuku.rikka.app/zh-hans/guide/setup/')}>官方用户手册</button>。
+          </li>
+        </ol>
+      </details>
     </Card>
   )
 }

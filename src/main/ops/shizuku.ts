@@ -78,10 +78,18 @@ function describeState(s: ShizukuState): string {
   return `Shizuku ${s.version ?? ''} ${s.running ? '正在运行' : '已安装，未运行'}`.replace(/\s+/g, ' ')
 }
 
+export function supportsShizukuAutostart(version: string | undefined): boolean {
+  const parts = version?.match(/^(\d+)\.(\d+)(?:\.|$)/)
+  if (!parts) return false
+  const major = Number(parts[1])
+  const minor = Number(parts[2])
+  return major > 13 || (major === 13 && minor >= 6)
+}
+
 /** 开机自启时，Shizuku 用自己配对过的密钥连本机的无线调试，这几步只能在手机上做 */
 const AUTOSTART_PHONE_STEPS =
-  '还需要在手机上完成：① 连上常用的 Wi-Fi，在 Shizuku 里用「通过无线调试启动」配对并启动一次（之后开机才连得上无线调试）；' +
-  '② ColorOS / 氧 OS：设置 → 应用 → Shizuku → 允许自启动'
+  '还需要在手机上完成：① 在 Shizuku 设置里打开「开机自启」；② 连上常用的 Wi-Fi，用「通过无线调试启动」配对并启动一次；' +
+  '③ ColorOS / 氧 OS：设置 → 应用 → Shizuku → 允许自启动。免 Root 自启需要连接可信 Wi-Fi'
 
 /**
  * 免 Root 开机自启（Shizuku 13.6+，Android 13+）：开机广播里用 WRITE_SECURE_SETTINGS 打开无线调试，
@@ -91,6 +99,8 @@ async function autostart(serial: string, state: ShizukuState, ctx: OpContext): P
   if (!state.installed) throw new OpError('手机上还没有安装 Shizuku，请先点「启动 Shizuku」')
   if (state.sdk !== undefined && state.sdk < 33)
     throw new OpError('免 Root 开机自启需要 Android 13 及以上。Android 12 及以下每次重启后需要重新启动 Shizuku')
+  if (!supportsShizukuAutostart(state.version))
+    throw new OpError('免 Root 开机自启需要 Shizuku 13.6 或更新版本，请先在手机上更新 Shizuku')
 
   if (!state.secureSettings) {
     ctx.step('正在授予 Shizuku「修改安全系统设置」权限')
@@ -112,6 +122,14 @@ export async function shizuku(action: ShizukuAction, ctx: OpContext): Promise<Op
   let state = await probe(serial, ctx)
   if (action === 'status') return { ok: true, message: describeState(state), shizuku: state }
   if (action === 'autostart') return autostart(serial, state, ctx)
+  if (action === 'open') {
+    if (!state.installed) throw new OpError('手机上还没有安装 Shizuku，请先点「启动 Shizuku」')
+    ctx.step('正在手机上打开 Shizuku')
+    const opened = await adb(serial, ['shell', 'monkey', '-p', SHIZUKU.package, '-c', 'android.intent.category.LAUNCHER', '1'], ctx)
+    if (opened.code !== 0 || /No activities found|Events injected: 0/.test(opened.all))
+      throw new OpError('没能打开 Shizuku，请在手机上手动打开应用')
+    return { ok: true, message: '已在手机上打开 Shizuku。可在应用内查看状态和管理已授权应用', shizuku: state }
+  }
 
   if (state.running) return { ok: true, message: `${describeState(state)}，不需要再启动`, shizuku: state }
 

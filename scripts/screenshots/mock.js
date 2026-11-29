@@ -17,7 +17,7 @@
       manufacturer: 'OnePlus',
       device: 'OP5D0DL1',
       androidVersion: '16',
-      buildId: q.get('scene') === 'ota' ? 'PJZ110_16.0.10.501(CN01)' : 'PJZ110_16.0.0.300(CN01)',
+      buildId: ['ota', 'edl-locked'].includes(q.get('scene')) ? 'PJZ110_16.0.10.501(CN01)' : 'PJZ110_16.0.0.300(CN01)',
       romVersion: 'V16.0.0',
       slot: 'a',
       root: 'Magisk 30.7'

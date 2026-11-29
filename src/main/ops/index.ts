@@ -1,4 +1,5 @@
 import { FEATURES } from '@shared/features'
+import { showEdlReadOnly } from '@shared/edl-availability'
 import type { OperationRequest, OperationResult } from '@shared/types'
 import { cloneApp, debloat, freezeApp, inspectManagedApp, installPlay, listApps, listSystemApps, listUserApps, otaUpdates } from './apps'
 import { appPermissions, grantPermission } from './permissions'
@@ -13,7 +14,8 @@ import { wireless } from './wireless'
 export { mirrorState, onMirrorState, setMirrorTopmost, startMirror, stopMirror } from './media'
 import { OpError, type OpContext } from './common'
 import { exportDiagnostics } from './diagnostics'
-import { edlDetect, edlFlash, edlProbe, edlReset } from './edl'
+import { edlChipInfo, edlDetect, edlFlash, edlProbe, edlReset } from './edl'
+import { describe, detect } from '../device'
 import { installApps } from './install'
 import { installModules } from './modules'
 import { network } from './network'
@@ -25,10 +27,25 @@ import { shizuku } from './shizuku'
 
 export type { OpContext }
 
+let edlReadOnlyVerifiedAt = 0
+
 export async function runOperation(req: OperationRequest, ctx: OpContext): Promise<OperationResult> {
   // 9008 关闭时界面上没有入口，这里再兜一层，防止旧界面或脚本调用
-  if (!FEATURES.edl && (req.kind.startsWith('edl') || (req.kind === 'reboot' && req.target === 'edl')))
+  if (!FEATURES.edl && ((req.kind.startsWith('edl') && req.kind !== 'edlDetect' && req.kind !== 'edlChipInfo') || (req.kind === 'reboot' && req.target === 'edl')))
     throw new OpError('9008 / EDL 相关功能暂时停用')
+  if (req.kind === 'edlDetect') {
+    const device = await describe(await detect(ctx.signal), ctx.signal)
+    if (!showEdlReadOnly(device)) {
+      edlReadOnlyVerifiedAt = 0
+      throw new OpError('当前设备不是可确认的熔断前一加版本，9008 检测已锁定')
+    }
+    edlReadOnlyVerifiedAt = Date.now()
+  }
+  if (req.kind === 'edlChipInfo') {
+    const device = await detect(ctx.signal)
+    if (device.mode !== 'edl' || device.needsPick || Date.now() - edlReadOnlyVerifiedAt > 30 * 60_000)
+      throw new OpError('需先在本次运行中验证一加手机的熔断前版本，再于 30 分钟内进入 9008 读取芯片信息')
+  }
   switch (req.kind) {
     case 'verifyOta':
       return verifyOta(req.id, req.path, ctx)
@@ -108,6 +125,8 @@ export async function runOperation(req: OperationRequest, ctx: OpContext): Promi
       return installModules(req.files, ctx)
     case 'edlDetect':
       return edlDetect(ctx)
+    case 'edlChipInfo':
+      return edlChipInfo(ctx)
     case 'edlProbe':
       return edlProbe(req.profile, ctx)
     case 'edlFlash':
