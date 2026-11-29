@@ -18,3 +18,10 @@ export function showEdlReadOnly(device: DeviceInfo): boolean {
   }
   return false
 }
+
+/** 仅用于开放刷写流程，不代表签名、编程器或散包已验证。 */
+export function canUseEdlFlash(device: DeviceInfo): boolean {
+  if (!showEdlReadOnly(device)) return false
+  const known13 = /(?:oneplus|一加)\s*13(?:t|s)?\b/i.test(device.model ?? '') || /^(PJZ110|PKX110)$/i.test(device.otaModel ?? '')
+  return known13 || /qualcomm/i.test(device.socManufacturer ?? '')
+}

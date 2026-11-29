@@ -33,8 +33,8 @@ const SCENES = [
   { file: 'diagnose', query: 'dev=fastboot&page=开机诊断&scene=diagnose' },
   { file: 'apps', query: 'page=应用管理&scene=apps' },
   { file: 'tools', query: 'page=系统工具' },
-  { file: 'edl-preview', query: 'page=9008+只读检测&scene=edl-preview' },
-  { file: 'edl-locked', query: 'page=9008+只读检测&scene=edl-locked' }
+  { file: 'edl-preview', query: 'page=9008&scene=edl-preview' },
+  { file: 'edl-locked', query: 'page=9008&scene=edl-locked' }
 ].filter((s) => !ONLY || ONLY.includes(s.file))
 
 const BROWSERS = [

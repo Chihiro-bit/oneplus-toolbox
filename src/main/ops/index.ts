@@ -1,5 +1,5 @@
 import { FEATURES } from '@shared/features'
-import { showEdlReadOnly } from '@shared/edl-availability'
+import { canUseEdlFlash, showEdlReadOnly } from '@shared/edl-availability'
 import type { OperationRequest, OperationResult } from '@shared/types'
 import { cloneApp, debloat, freezeApp, inspectManagedApp, installPlay, listApps, listSystemApps, listUserApps, otaUpdates } from './apps'
 import { appPermissions, grantPermission } from './permissions'
@@ -28,23 +28,40 @@ import { shizuku } from './shizuku'
 export type { OpContext }
 
 let edlReadOnlyVerifiedAt = 0
+let edlFlashSession: { at: number; model: string } | undefined
 
 export async function runOperation(req: OperationRequest, ctx: OpContext): Promise<OperationResult> {
   // 9008 关闭时界面上没有入口，这里再兜一层，防止旧界面或脚本调用
-  if (!FEATURES.edl && ((req.kind.startsWith('edl') && req.kind !== 'edlDetect' && req.kind !== 'edlChipInfo') || (req.kind === 'reboot' && req.target === 'edl')))
+  if (!FEATURES.edl && req.kind === 'reboot' && req.target === 'edl')
     throw new OpError('9008 / EDL 相关功能暂时停用')
   if (req.kind === 'edlDetect') {
-    const device = await describe(await detect(ctx.signal), ctx.signal)
-    if (!showEdlReadOnly(device)) {
-      edlReadOnlyVerifiedAt = 0
-      throw new OpError('当前设备不是可确认的熔断前一加版本，9008 检测已锁定')
+    const current = await detect(ctx.signal)
+    if (current.mode === 'edl') {
+      if (current.needsPick || Date.now() - edlReadOnlyVerifiedAt > 30 * 60_000)
+        throw new OpError('需先在本次运行中确认熔断前版本，再于 30 分钟内进入 9008')
+    } else {
+      const device = await describe(current, ctx.signal)
+      if (!showEdlReadOnly(device)) {
+        edlReadOnlyVerifiedAt = 0
+        edlFlashSession = undefined
+        throw new OpError('当前设备不是可确认的熔断前一加版本，9008 检测已锁定')
+      }
+      edlReadOnlyVerifiedAt = Date.now()
+      edlFlashSession = canUseEdlFlash(device) ? { at: Date.now(), model: device.otaModel ?? device.model ?? '' } : undefined
+      return { ok: true, message: `已确认 ${device.model ?? device.otaModel ?? '一加设备'} 的版本符合检测条件。请让手机进入 9008 后再次检测端口`, edl: { ports: [], saharaOk: false } }
     }
-    edlReadOnlyVerifiedAt = Date.now()
   }
   if (req.kind === 'edlChipInfo') {
     const device = await detect(ctx.signal)
     if (device.mode !== 'edl' || device.needsPick || Date.now() - edlReadOnlyVerifiedAt > 30 * 60_000)
       throw new OpError('需先在本次运行中验证一加手机的熔断前版本，再于 30 分钟内进入 9008 读取芯片信息')
+  }
+  if (req.kind === 'edlProbe' || req.kind === 'edlFlash' || req.kind === 'edlReset') {
+    const device = await detect(ctx.signal)
+    if (device.mode !== 'edl' || device.needsPick || !edlFlashSession || Date.now() - edlFlashSession.at > 30 * 60_000)
+      throw new OpError('9008 操作需要先在本次运行中确认熔断前的一加高通设备，并在 30 分钟内进入 9008')
+    if (req.kind === 'edlFlash' && req.profile.expectedModel !== edlFlashSession.model)
+      throw new OpError('刷写资料的目标机型与本次确认的手机型号不一致')
   }
   switch (req.kind) {
     case 'verifyOta':

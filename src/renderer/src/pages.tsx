@@ -92,7 +92,7 @@ export function OverviewPage({ tb, go }: PageProps) {
           )}
           {d.needsPick && <p className="warn-text">连接了多台设备。为避免误操作，请先在左下角选择要操作的那一台。</p>}
           {d.mode === 'edl' && !FEATURES.edl && (
-            <p className="muted">手机处于 9008 模式，无法确认此前的系统版本，检测操作已锁定；退出方法：长按 音量上 + 电源键直到重启。</p>
+            <p className="muted">手机处于 9008 模式。若此前在本次运行中确认过机型和版本，可进入 9008 页面继续；否则无法确认是否适用。退出方法：长按 音量上 + 电源键直到重启。</p>
           )}
           {d.mode !== 'none' && d.mode !== 'unauthorized' && (
             <dl className="props">
@@ -158,7 +158,7 @@ export function OverviewPage({ tb, go }: PageProps) {
         <Tile icon={<Stethoscope size={20} />} title="开机诊断" desc="卡开机时找原因、给修复办法" onClick={() => go('diagnose')} />
         <Tile icon={<LifeBuoy size={20} />} title="救援与恢复" desc="卸载 Root、撤销刷写、模块导致卡开机" onClick={() => go('rescue')} />
         <Tile icon={<ArrowLeftRight size={20} />} title="A/B 槽位切换" desc="变砖时的自救手段" onClick={() => go('slot')} />
-        <Tile icon={<HardDrive size={20} />} title={FEATURES.edl ? '9008 救砖' : '9008 只读检测'} desc="查看兼容状态与检测流程" onClick={() => go('edl')} />
+        <Tile icon={<HardDrive size={20} />} title="9008" desc="检测兼容性，支持时进入刷写流程" onClick={() => go('edl')} />
         <Tile icon={<Copy size={20} />} title="应用管理" desc="应用双开、卸载预装应用" onClick={() => go('apps')} />
         <Tile icon={<Wrench size={20} />} title="系统工具" desc="安装应用、Play 商店、禁用系统更新" onClick={() => go('tools')} />
       </div>

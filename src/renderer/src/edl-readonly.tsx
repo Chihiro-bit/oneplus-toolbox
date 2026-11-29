@@ -29,8 +29,8 @@ export function EdlReadOnlyPage({ tb, allowedInEdl, onConfirmVersion }: PageProp
         {ports.length > 0 ? <ul>{ports.map((p) => <li key={p.port || p.name}>{p.name}</li>)}</ul> : <p className="muted">尚未检测到 9008 端口。</p>}
         {result?.chipInfo && <pre className="edl-chip-info">{result.chipInfo}</pre>}
         <div className="btn-row">
-          <button className="btn btn-secondary" disabled={tb.run.running || !show || inEdl} title={inEdl ? '请在正常开机状态确认版本' : show ? undefined : status} onClick={async () => { const r = await tb.start('查找 9008 设备', { kind: 'edlDetect' }); setResult(r.edl); if (r.edl && showEdlReadOnly(device)) onConfirmVersion() }}>
-            <RefreshCw size={15} /> 检测端口
+          <button className="btn btn-secondary" disabled={tb.run.running || !show} title={show ? undefined : status} onClick={async () => { const r = await tb.start(inEdl ? '查找 9008 设备' : '确认 9008 适用性', { kind: 'edlDetect' }); setResult(r.edl); if (r.ok && showEdlReadOnly(device)) onConfirmVersion() }}>
+            <RefreshCw size={15} /> {inEdl ? '检测端口' : '确认机型与版本'}
           </button>
           <button className="btn btn-secondary" disabled={tb.run.running || !inEdl || !show} title={!show ? status : !inEdl ? '请先让手机进入 9008 模式' : undefined} onClick={async () => setResult((await tb.start('读取 9008 芯片信息', { kind: 'edlChipInfo' })).edl)}>
             读取芯片信息

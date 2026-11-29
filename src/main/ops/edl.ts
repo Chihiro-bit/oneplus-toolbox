@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename } from 'node:path'
 import type { EdlDevice, EdlProfile, EdlState, LogLevel, OperationResult } from '@shared/types'
 import { listEdlDevices } from '../device'
@@ -16,6 +16,12 @@ const DRY_RUN_TIMEOUT_MS = 15 * 60_000
 
 /** LUN5 上的分区一旦写错很难恢复，默认不刷 */
 const LUN5_XML = /^(rawprogram|patch)5(_\d+)?\.xml$/i
+
+export function unsafeEdlXmlReason(xml: string): string | undefined {
+  if (/\bphysical_partition_number\s*=\s*["'](?:5|0x5)["']/i.test(xml)) return '包含 LUN5 操作'
+  const label = xml.match(/\blabel\s*=\s*["'](persist|ocdt|modemst1|modemst2|fsg)(?:_[ab])?["']/i)?.[1]
+  return label ? `包含高风险分区 ${label}` : undefined
+}
 
 function ensureQdl(): void {
   if (!existsSync(tools.qdl)) throw new OpError('缺少 qdl.exe，请先运行 npm run fetch-tools 准备第三方工具')
@@ -162,7 +168,7 @@ export async function edlProbe(profile: EdlProfile, ctx: OpContext): Promise<Ope
     ok: dry.code === 0,
     message:
       dry.code === 0
-        ? '预检通过：Sahara 正常，文件集与摘要表一致，可以开始刷写'
+        ? '预检通过：Sahara 通信正常，离线文件检查通过。仍需确认编程器签名、散包与机型完全匹配'
         : '预检未通过：qdl --dry-run 报错，请按日志修正文件集后再试',
     edl: { ...state, command: asCommand(args) }
   }
@@ -172,6 +178,8 @@ export async function edlProbe(profile: EdlProfile, ctx: OpContext): Promise<Ope
 
 export async function edlFlash(profile: EdlProfile, ctx: OpContext): Promise<OperationResult> {
   ensureQdl()
+  if (!profile.protectLun5 || profile.allowMissing)
+    throw new OpError('9008 刷写必须保护 LUN5，且不能跳过缺失的镜像')
   const problems = profileProblems(profile)
   if (problems.length) throw new OpError(`文件不完整：${problems.join('；')}`)
   const ports = await requireSingleEdl(ctx)
@@ -179,6 +187,16 @@ export async function edlFlash(profile: EdlProfile, ctx: OpContext): Promise<Ope
   const { kept, skipped } = orderXmls(profile.xmls, profile.protectLun5)
   if (skipped.length) ctx.log('warn', `按「保护 LUN5」跳过：${skipped.join('、')}`)
   if (kept.length === 0) throw new OpError('过滤后没有可用的 XML，请检查 rawprogram / patch 文件')
+  for (const xml of kept) {
+    if (statSync(xml).size > 10 * 1024 * 1024) throw new OpError(`XML 文件异常大：${basename(xml)}`)
+    const source = readFileSync(xml, 'utf8')
+    const reason = unsafeEdlXmlReason(source)
+    if (reason) throw new OpError(`${basename(xml)} ${reason}，本工具拒绝刷写`)
+  }
+
+  ctx.step('刷写前读取 Sahara 芯片信息')
+  const chip = await qdl(['chipinfo'], ctx, 60_000)
+  if (chip.code !== 0) return { ok: false, message: 'Sahara 芯片读取失败，没有开始刷写', edl: { ports, chipInfo: chip.all.trim(), saharaOk: false } }
 
   // 无论如何都先跑一遍离线预检：XML 与摘要表不匹配时，绝不碰设备
   ctx.step('刷写前先做一次离线预检')

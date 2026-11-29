@@ -217,6 +217,7 @@ export async function describe(base: DeviceInfo, signal?: AbortSignal): Promise<
         model: p['ro.product.marketname'] || p['ro.vendor.oplus.market.name'] || p['ro.product.model'],
         brand: p['ro.product.brand'],
         manufacturer: p['ro.product.manufacturer'],
+        socManufacturer: p['ro.soc.manufacturer'] || p['ro.vendor.soc.manufacturer'],
         buildId: p['ro.build.display.id'],
         buildDateUtc: p['ro.build.date.utc'],
         otaVersion: p['ro.build.version.ota'],
@@ -244,7 +245,7 @@ export async function describe(base: DeviceInfo, signal?: AbortSignal): Promise<
       const unlocked = await isUnlocked(base.serial, signal)
       const k = getKnown(base.serial)
       const id = k && {
-        brand: k.brand, manufacturer: k.manufacturer, model: k.model,
+        brand: k.brand, manufacturer: k.manufacturer, socManufacturer: k.socManufacturer, model: k.model,
         buildId: k.buildId, buildDateUtc: k.buildDateUtc, otaVersion: k.otaVersion, otaModel: k.otaModel, otaRegion: k.otaRegion
       }
       return { ...id, ...base, device: product, slot, unlocked }

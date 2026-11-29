@@ -10,28 +10,28 @@ import {
   Terminal,
   Usb
 } from 'lucide-react'
-import type { EdlProfile, EdlStorage } from '@shared/types'
+import type { DeviceInfo, EdlProfile, EdlStorage } from '@shared/types'
 import { PageHeader, type PageProps } from './pages'
 import { Callout, Card } from './ui'
 
 const STORAGES: EdlStorage[] = ['ufs', 'emmc', 'nand', 'nvme', 'spinor']
 
 const FLOW = [
-  '确认 9008 驱动已装好，手机进入 EDL 后这边能检测到端口',
+  '先在手机开机时确认机型、系统版本与高通平台，再进入 EDL 检测端口',
   '把自备的设备编程器、签名摘要和深刷散包填进来',
   '先点「预检」：读芯片信息 + 离线校验文件集，全程不写设备',
   '通过后再「开始刷写」，qdl 先跑一次 --dry-run 才真正写分区',
   '刷完自动重启；如果卡在 9008，用「退出 9008」发重启指令'
 ]
 
-export function EdlPage({ tb, confirm }: PageProps) {
+export function EdlPage({ tb, confirm, verifiedDevice, onConfirmDevice }: PageProps & { verifiedDevice: DeviceInfo; onConfirmDevice: () => void }) {
   const [programmer, setProgrammer] = useState('')
   const [vipDir, setVipDir] = useState('')
   const [imagesDir, setImagesDir] = useState('')
   const [xmls, setXmls] = useState<string[]>([])
   const [storage, setStorage] = useState<EdlStorage>('ufs')
-  const [protectLun5, setProtectLun5] = useState(true)
-  const [allowMissing, setAllowMissing] = useState(false)
+  const protectLun5 = true
+  const allowMissing = false
   const [skipReset, setSkipReset] = useState(false)
   const [dryRunOnly, setDryRunOnly] = useState(false)
 
@@ -47,6 +47,7 @@ export function EdlPage({ tb, confirm }: PageProps) {
   const connected = ports.length > 0
 
   const profile: EdlProfile = {
+    expectedModel: verifiedDevice.otaModel ?? verifiedDevice.model,
     programmer,
     vipDir: vipDir.trim() || undefined,
     xmls,
@@ -90,7 +91,7 @@ export function EdlPage({ tb, confirm }: PageProps) {
               {connected && <span className="chip chip-ok">已连接</span>}
             </div>
             <p className="muted small">
-              需要先装好高通 9008（QDLoader）驱动。手机完全关机后，同时按住<strong>关机键 + 音量加 + 音量减</strong>进入 EDL，
+              先点「确认机型与版本」。装好高通 9008（QDLoader）驱动后，手机完全关机，同时按住<strong>关机键 + 音量加 + 音量减</strong>进入 EDL，
               设备管理器里会出现「Qualcomm HS-USB QDLoader 9008」。
             </p>
             {ports.length > 0 ? (
@@ -116,9 +117,9 @@ export function EdlPage({ tb, confirm }: PageProps) {
               <button
                 className="btn btn-secondary"
                 disabled={running}
-                onClick={() => tb.start('查找 9008 设备', { kind: 'edlDetect' })}
+                onClick={async () => { const r = await tb.start(tb.device.mode === 'edl' ? '查找 9008 设备' : '确认 9008 适用性', { kind: 'edlDetect' }); if (r.ok && tb.device.mode !== 'edl') onConfirmDevice() }}
               >
-                <Usb size={15} /> 检测设备
+                <Usb size={15} /> {tb.device.mode === 'edl' ? '检测设备' : '确认机型与版本'}
               </button>
               <button
                 className="btn btn-ghost"
@@ -236,8 +237,8 @@ export function EdlPage({ tb, confirm }: PageProps) {
             <p className="muted small">一加手机的 UFS 一般是 ufs；只有明确知道是 eMMC 机型时才改。</p>
 
             <label className="check">
-              <input type="checkbox" checked={protectLun5} onChange={(e) => setProtectLun5(e.target.checked)} />
-              <span>保护 LUN5：跳过 rawprogram5 / patch5（强烈建议保持勾选）</span>
+              <input type="checkbox" checked={protectLun5} disabled readOnly />
+              <span>保护 LUN5：始终跳过 rawprogram5 / patch5</span>
             </label>
             <label className="check">
               <input type="checkbox" checked={dryRunOnly} onChange={(e) => setDryRunOnly(e.target.checked)} />
@@ -248,8 +249,8 @@ export function EdlPage({ tb, confirm }: PageProps) {
               <span>刷完不重启，把设备留在 9008（qdl --skip-reset）</span>
             </label>
             <label className="check">
-              <input type="checkbox" checked={allowMissing} onChange={(e) => setAllowMissing(e.target.checked)} />
-              <span className="warn-text">散包缺少镜像时跳过而不中止（qdl --allow-missing，会让刷入的分区变少）</span>
+              <input type="checkbox" checked={allowMissing} disabled readOnly />
+              <span>缺少镜像时中止，不允许部分刷写</span>
             </label>
           </Card>
 
@@ -292,6 +293,8 @@ export function EdlPage({ tb, confirm }: PageProps) {
                           '我确认了要跳过哪些分区（默认已保护 LUN5），并知道 persist / OCDT 写错的后果',
                           '刷写期间我不会拔线、断电或让电脑休眠'
                         ],
+                    confirmationPhrase: dryRunOnly ? undefined : (verifiedDevice.otaModel ?? verifiedDevice.model),
+                    waitSeconds: dryRunOnly ? 0 : 15,
                     confirmText: dryRunOnly ? '开始预检' : '开始刷写',
                     onConfirm: () =>
                       tb.start(dryRunOnly ? '9008 预检（只读）' : '9008 刷写', { kind: 'edlFlash', profile })
@@ -317,7 +320,7 @@ export function EdlPage({ tb, confirm }: PageProps) {
             <ul>
               <li>不提供编程器、签名摘要、散包或驱动</li>
               <li>不做 super 分片合并与 OFP / OPS 解密</li>
-              <li>不修 OCDT，不刷 persist</li>
+              <li>拦截明显包含 persist、OCDT 等高风险分区的 XML</li>
             </ul>
             <p className="muted small">
               需要这些的话，请用能处理欧加真专有格式的外部工具，工具箱只做检测、校验和调度。

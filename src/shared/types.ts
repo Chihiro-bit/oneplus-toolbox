@@ -24,6 +24,7 @@ export interface DeviceInfo {
   model?: string
   brand?: string
   manufacturer?: string
+  socManufacturer?: string
   device?: string
   androidVersion?: string
   buildId?: string
@@ -68,6 +69,8 @@ export interface EdlDevice {
  * 工具箱只做校验、排序、日志和风险提示，不打包也不下载这些文件。
  */
 export interface EdlProfile {
+  /** 从正常开机时记录的机型，刷写前再次核对 */
+  expectedModel?: string
   /** 设备编程器（devprg*.mbn / prog_firehose_ddr.elf） */
   programmer: string
   /** 预签名 VIP 摘要表所在目录，留空表示设备不需要（未启用安全启动） */

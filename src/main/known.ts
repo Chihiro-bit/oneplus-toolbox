@@ -10,6 +10,7 @@ import { app } from 'electron'
 export interface KnownDevice {
   brand?: string
   manufacturer?: string
+  socManufacturer?: string
   model?: string
   /** ro.build.date.utc，与 ROM payload 的 max_timestamp 相同 */
   buildDateUtc?: string
